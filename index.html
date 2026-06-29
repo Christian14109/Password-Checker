@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Vault — Password Strength</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #161A22;
+    --panel: #1E2430;
+    --panel-2: #252C3A;
+    --hairline: #313A4A;
+    --text: #E8E6DE;
+    --muted: #8B92A3;
+    --brass: #C9A227;
+    --brass-dim: #8A7220;
+    --weak: #B5483D;
+    --mid: #C9852C;
+    --strong: #5C8F6B;
+  }
+  *{ box-sizing: border-box; }
+  html, body{ overflow-x: hidden; }
+  body{
+    margin:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 32px 16px;
+    position: relative;
+  }
+  /* Bagliore ambientale che si muove lentamente, come una torcia in una camera blindata */
+  body::before{
+    content: "";
+    position: fixed;
+    inset: -20%;
+    background:
+      radial-gradient(circle at 30% 25%, rgba(201,162,39,0.09), transparent 45%),
+      radial-gradient(circle at 72% 70%, rgba(92,143,107,0.05), transparent 42%);
+    filter: blur(40px);
+    animation: vaultGlow 16s ease-in-out infinite;
+    z-index: 0;
+    pointer-events: none;
+  }
+  /* Texture acciaio spazzolato + griglia di rivetti, in lento movimento */
+  body::after{
+    content: "";
+    position: fixed;
+    inset: 0;
+    background-image:
+      repeating-linear-gradient(125deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 22px),
+      radial-gradient(circle, rgba(255,255,255,0.05) 1px, transparent 1.6px);
+    background-size: auto, 54px 54px;
+    background-position: 0 0, 0 0;
+    animation: steelDrift 40s linear infinite;
+    z-index: 0;
+    pointer-events: none;
+  }
+  @keyframes vaultGlow{
+    0%, 100%{ transform: translate(0,0) scale(1); }
+    50%{ transform: translate(4%, -3%) scale(1.07); }
+  }
+  @keyframes steelDrift{
+    0%{ background-position: 0 0, 0 0; }
+    100%{ background-position: 220px 220px, 54px 54px; }
+  }
+  .wrap{
+    width: 100%;
+    max-width: 480px;
+    position: relative;
+    z-index: 1;
+  }
+  .eyebrow{
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--brass);
+    text-align:center;
+    margin-bottom: 6px;
+  }
+  h1{
+    font-family: 'Space Mono', monospace;
+    font-size: 28px;
+    text-align:center;
+    margin: 0 0 28px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .panel-frame{
+    position: relative;
+    perspective: 1400px;
+    border-radius: 4px;
+  }
+  .panel{
+    background: var(--panel);
+    border: 1px solid var(--hairline);
+    border-radius: 4px;
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  /* --- Porta della cassaforte --- */
+  .vault-door{
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    border-radius: 4px;
+    background:
+      repeating-linear-gradient(135deg, rgba(255,255,255,0.02) 0px, rgba(255,255,255,0.02) 2px, transparent 2px, transparent 6px),
+      linear-gradient(135deg, #3A4254, #1A1F29 70%);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05), 0 12px 30px rgba(0,0,0,0.5);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    transform-origin: left center;
+    transform-style: preserve-3d;
+    transition: transform 1.15s cubic-bezier(.65,0,.35,1), opacity 0.4s ease 0.9s;
+    backface-visibility: hidden;
+  }
+  .vault-door.is-open{
+    transform: rotateY(-100deg) translateZ(20px);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .rivet{
+    position:absolute;
+    width:6px; height:6px;
+    border-radius:50%;
+    background: radial-gradient(circle at 30% 30%, #8A92A4, #2B3142);
+  }
+  .wheel-group{
+    transition: transform 1.1s cubic-bezier(.5,0,.2,1);
+  }
+  .vault-door.is-unlocking .wheel-group{
+    transform: rotate(900deg);
+  }
+  .wheel-rim{ fill:none; stroke:#4A5468; stroke-width:5; }
+  .wheel-spoke{ stroke:#5C677D; stroke-width:4; stroke-linecap:round; }
+  .wheel-hub{ fill: radial-gradient(circle, #C9A227, #8A7220); }
+
+  label{
+    display:block;
+    font-size: 12px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .input-row{
+    display:flex;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+  input[type="text"], input[type="password"]{
+    flex: 1;
+    background: var(--panel-2);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    padding: 12px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input:focus{
+    border-color: var(--brass-dim);
+  }
+  button.toggle{
+    background: var(--panel-2);
+    border: 1px solid var(--hairline);
+    border-radius: 3px;
+    color: var(--muted);
+    width: 44px;
+    cursor: pointer;
+    font-size: 16px;
+  }
+  button.toggle:hover{ color: var(--text); }
+  button.toggle:focus-visible, button.action:focus-visible{
+    outline: 2px solid var(--brass);
+    outline-offset: 2px;
+  }
+
+  .dial-row{
+    display:flex;
+    align-items:center;
+    gap: 24px;
+    margin-bottom: 22px;
+  }
+  .dial-wrap{
+    position: relative;
+    width: 96px;
+    height: 96px;
+    flex-shrink: 0;
+    transition: transform 0.4s ease;
+  }
+  .dial-wrap.pulse{
+    animation: dialPulse 0.6s ease;
+  }
+  @keyframes dialPulse{
+    0%{ transform: scale(1); filter: drop-shadow(0 0 0 rgba(92,143,107,0)); }
+    40%{ transform: scale(1.08); filter: drop-shadow(0 0 10px rgba(92,143,107,0.6)); }
+    100%{ transform: scale(1); filter: drop-shadow(0 0 0 rgba(92,143,107,0)); }
+  }
+  svg.dial-svg{ transform: rotate(-90deg); }
+  .dial-track{
+    fill:none;
+    stroke: var(--hairline);
+    stroke-width: 8;
+  }
+  .dial-fill{
+    fill:none;
+    stroke-width: 8;
+    stroke-linecap: round;
+    transition: stroke-dasharray 0.5s ease, stroke 0.5s ease;
+  }
+  .dial-label{
+    position:absolute;
+    top:0; left:0; right:0; bottom:0;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+  }
+  .dial-score{
+    font-family:'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+  }
+  .dial-unit{
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+  .status-block{ flex:1; }
+  .status-level{
+    font-family: 'Space Mono', monospace;
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .status-sub{
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .feedback{
+    list-style:none;
+    padding:0;
+    margin: 0 0 16px;
+    border-top: 1px solid var(--hairline);
+    padding-top: 16px;
+  }
+  .feedback li{
+    font-size: 13px;
+    color: var(--muted);
+    padding: 6px 0 6px 18px;
+    position: relative;
+    line-height: 1.4;
+  }
+  .feedback li::before{
+    content: "—";
+    position:absolute;
+    left:0;
+    color: var(--brass-dim);
+  }
+
+  .breach-row{
+    display:flex;
+    align-items:center;
+    gap: 10px;
+    font-size: 13px;
+    padding: 12px 14px;
+    border-radius: 3px;
+    background: var(--panel-2);
+    border: 1px solid var(--hairline);
+    margin-bottom: 24px;
+    min-height: 20px;
+  }
+  .breach-dot{
+    width:8px; height:8px;
+    border-radius:50%;
+    background: var(--muted);
+    flex-shrink:0;
+    transition: background 0.3s;
+  }
+  .breach-dot.ok{ background: var(--strong); }
+  .breach-dot.bad{ background: var(--weak); }
+  .breach-dot.checking{ background: var(--mid); animation: blink 1s infinite; }
+  @keyframes blink{ 50%{ opacity:0.3; } }
+
+  .divider{
+    border:none;
+    border-top: 1px dashed var(--hairline);
+    margin: 24px 0;
+  }
+
+  .gen-row{
+    display:flex;
+    gap:8px;
+    margin-bottom: 12px;
+  }
+  .gen-output{
+    flex:1;
+    background: var(--panel-2);
+    border: 1px solid var(--brass-dim);
+    border-radius: 3px;
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    padding: 12px 14px;
+    color: var(--brass);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+  button.action{
+    background: var(--brass);
+    border: none;
+    border-radius: 3px;
+    color: #161A22;
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.5px;
+    padding: 0 16px;
+    cursor: pointer;
+    transition: background 0.2s;
+    white-space: nowrap;
+  }
+  button.action:hover{ background: #DDB740; }
+  button.action.copy{
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--hairline);
+  }
+  button.action.copy:hover{ border-color: var(--brass-dim); }
+
+  .slider-row{
+    display:flex;
+    align-items:center;
+    gap: 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  input[type="range"]{
+    flex:1;
+    accent-color: var(--brass);
+  }
+  .footnote{
+    text-align:center;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 20px;
+    letter-spacing: 0.3px;
+  }
+  .sr-only{
+    position:absolute;
+    width:1px;height:1px;
+    overflow:hidden;
+    clip:rect(0,0,0,0);
+  }
+  @media (prefers-reduced-motion: reduce){
+    .dial-fill, .vault-door, .wheel-group, .dial-wrap.pulse, body::before, body::after{ transition:none !important; animation:none !important; }
+    .vault-door.is-open{ opacity: 0; transform: none; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="eyebrow">Meccanismo di sicurezza</div>
+  <h1>VAULT</h1>
+
+  <div class="panel-frame">
+    <div class="panel">
+
+      <div class="vault-door" id="vaultDoor">
+        <div class="rivet" style="top:10px; left:10px;"></div>
+        <div class="rivet" style="top:10px; right:10px;"></div>
+        <div class="rivet" style="bottom:10px; left:10px;"></div>
+        <div class="rivet" style="bottom:10px; right:10px;"></div>
+        <svg width="120" height="120" viewBox="0 0 120 120">
+          <g class="wheel-group" id="wheelGroup" transform-origin="60 60">
+            <circle class="wheel-rim" cx="60" cy="60" r="46"></circle>
+            <line class="wheel-spoke" x1="60" y1="14" x2="60" y2="106"></line>
+            <line class="wheel-spoke" x1="14" y1="60" x2="106" y2="60"></line>
+            <line class="wheel-spoke" x1="27" y1="27" x2="93" y2="93"></line>
+            <line class="wheel-spoke" x1="93" y1="27" x2="27" y2="93"></line>
+            <circle cx="60" cy="60" r="13" fill="#C9A227"></circle>
+            <circle cx="60" cy="60" r="13" fill="none" stroke="#8A7220" stroke-width="2"></circle>
+          </g>
+        </svg>
+      </div>
+
+      <label for="pwInput">Password da analizzare</label>
+      <div class="input-row">
+        <input type="password" id="pwInput" placeholder="Scrivi qui..." autocomplete="off">
+        <button class="toggle" id="toggleVis" aria-label="Mostra password" type="button">👁</button>
+      </div>
+
+      <div class="dial-row">
+        <div class="dial-wrap" id="dialWrap">
+          <svg class="dial-svg" width="96" height="96" viewBox="0 0 96 96">
+            <circle class="dial-track" cx="48" cy="48" r="40"></circle>
+            <circle class="dial-fill" id="dialFill" cx="48" cy="48" r="40"
+                    stroke="#5C8F6B" stroke-dasharray="0 251.2"></circle>
+          </svg>
+          <div class="dial-label">
+            <span class="dial-score" id="scoreText">0</span>
+            <span class="dial-unit">/ 100</span>
+          </div>
+        </div>
+        <div class="status-block">
+          <div class="status-level" id="levelText" style="color: var(--muted);">In attesa...</div>
+          <div class="status-sub" id="statusSub">Inserisci una password per avviare l'analisi</div>
+        </div>
+      </div>
+
+      <ul class="feedback" id="feedbackList"></ul>
+
+      <div class="breach-row" id="breachRow">
+        <span class="breach-dot" id="breachDot"></span>
+        <span id="breachText">Verifica violazioni dati: in attesa di una password</span>
+      </div>
+
+      <hr class="divider">
+
+      <label>Genera password sicura</label>
+      <div class="gen-row">
+        <div class="gen-output" id="genOutput">— premi genera —</div>
+        <button class="action" id="genBtn" type="button">Genera</button>
+        <button class="action copy" id="copyBtn" type="button">Copia</button>
+      </div>
+      <div class="slider-row">
+        <span>Lunghezza</span>
+        <input type="range" id="lenSlider" min="8" max="32" value="16">
+        <span id="lenValue">16</span>
+      </div>
+
+    </div>
+  </div>
+
+  <div class="footnote">L'analisi avviene nel tuo browser. Per il controllo violazioni, viene inviato solo un frammento di 5 caratteri dell'hash — non la password.</div>
+</div>
+
+<span class="sr-only" id="copyStatus" role="status" aria-live="polite"></span>
+
+<script>
+const PASSWORD_COMUNI = new Set([
+  "password","123456","12345678","qwerty","admin","letmein",
+  "abc123","password1","iloveyou","111111","123123","welcome",
+  "monkey","dragon","football","baseball","1234567890"
+]);
+
+function checkPasswordStrength(password){
+  let score = 0;
+  const feedback = [];
+
+  const len = password.length;
+  if (len >= 12) score += 25;
+  else if (len >= 8){
+    score += 15;
+    feedback.push("Considera una password più lunga (almeno 12 caratteri).");
+  } else {
+    feedback.push("Troppo corta: usa almeno 8 caratteri, idealmente 12+.");
+  }
+
+  const hasLower = /[a-z]/.test(password);
+  const hasUpper = /[A-Z]/.test(password);
+  const hasDigit = /[0-9]/.test(password);
+  const hasSymbol = /[^a-zA-Z0-9]/.test(password);
+  const varieta = [hasLower, hasUpper, hasDigit, hasSymbol].filter(Boolean).length;
+  score += varieta * 12;
+
+  if (!hasUpper) feedback.push("Aggiungi almeno una lettera maiuscola.");
+  if (!hasDigit) feedback.push("Aggiungi almeno un numero.");
+  if (!hasSymbol) feedback.push("Aggiungi almeno un simbolo (es. ! @ # $).");
+
+  if (/(.)\1{2,}/.test(password)){
+    score -= 10;
+    feedback.push("Evita caratteri ripetuti consecutivi (es. 'aaa').");
+  }
+
+  if (/(012|123|234|345|456|567|678|789|abc|bcd|cde)/.test(password.toLowerCase())){
+    score -= 10;
+    feedback.push("Evita sequenze ovvie come '123' o 'abc'.");
+  }
+
+  if (PASSWORD_COMUNI.has(password.toLowerCase())){
+    score = 0;
+    feedback.length = 0;
+    feedback.push("Questa è una delle password più usate al mondo: cambiala SUBITO.");
+  }
+
+  score = Math.max(0, Math.min(100, score));
+
+  let livello, colorVar;
+  if (score >= 80){ livello = "Forte"; colorVar = "--strong"; }
+  else if (score >= 50){ livello = "Media"; colorVar = "--mid"; }
+  else { livello = "Debole"; colorVar = "--weak"; }
+
+  if (feedback.length === 0) feedback.push("Buona password, nessun problema evidente trovato.");
+
+  return { score, livello, colorVar, feedback };
+}
+
+function generateSecurePassword(length=16){
+  const chars = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!@#$%^&*()-_=+";
+  const required = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/];
+  let pw;
+  do {
+    const arr = new Uint32Array(length);
+    crypto.getRandomValues(arr);
+    pw = Array.from(arr, n => chars[n % chars.length]).join("");
+  } while (!required.every(r => r.test(pw)));
+  return pw;
+}
+
+async function sha1Hex(message){
+  const enc = new TextEncoder().encode(message);
+  const hashBuffer = await crypto.subtle.digest('SHA-1', enc);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
+async function checkPwned(password){
+  const hash = await sha1Hex(password);
+  const prefix = hash.slice(0, 5);
+  const suffix = hash.slice(5);
+  const resp = await fetch(`https://api.pwnedpasswords.com/range/${prefix}`);
+  if (!resp.ok) throw new Error('network');
+  const text = await resp.text();
+  const lines = text.split('\n');
+  for (const line of lines){
+    const [s, count] = line.trim().split(':');
+    if (s === suffix) return parseInt(count, 10);
+  }
+  return 0;
+}
+
+const pwInput = document.getElementById('pwInput');
+const toggleVis = document.getElementById('toggleVis');
+const dialFill = document.getElementById('dialFill');
+const dialWrap = document.getElementById('dialWrap');
+const scoreText = document.getElementById('scoreText');
+const levelText = document.getElementById('levelText');
+const feedbackList = document.getElementById('feedbackList');
+const statusSub = document.getElementById('statusSub');
+const breachDot = document.getElementById('breachDot');
+const breachText = document.getElementById('breachText');
+
+const CIRCUMFERENCE = 2 * Math.PI * 40;
+let lastLevel = null;
+let pwnedTimer = null;
+let pwnedRequestId = 0;
+
+function cssVar(name){
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+function render(){
+  const val = pwInput.value;
+
+  if (!val){
+    dialFill.setAttribute('stroke-dasharray', `0 ${CIRCUMFERENCE}`);
+    scoreText.textContent = '0';
+    scoreText.style.color = '';
+    levelText.textContent = 'In attesa...';
+    levelText.style.color = 'var(--muted)';
+    statusSub.textContent = "Inserisci una password per avviare l'analisi";
+    feedbackList.innerHTML = '';
+    lastLevel = null;
+    setBreachIdle();
+    return;
+  }
+
+  const { score, livello, colorVar, feedback } = checkPasswordStrength(val);
+  const color = cssVar(colorVar);
+  const fillLen = (score / 100) * CIRCUMFERENCE;
+  dialFill.setAttribute('stroke-dasharray', `${fillLen} ${CIRCUMFERENCE}`);
+  dialFill.setAttribute('stroke', color);
+  scoreText.textContent = score;
+  scoreText.style.color = color;
+  levelText.textContent = livello;
+  levelText.style.color = color;
+  statusSub.textContent = `Punteggio calcolato su ${val.length} caratteri`;
+  feedbackList.innerHTML = feedback.map(f => `<li>${escapeHtml(f)}</li>`).join('');
+
+  if (livello === 'Forte' && lastLevel !== 'Forte'){
+    dialWrap.classList.remove('pulse');
+    requestAnimationFrame(() => dialWrap.classList.add('pulse'));
+  }
+  lastLevel = livello;
+
+  scheduleBreachCheck(val);
+}
+
+function setBreachIdle(){
+  breachDot.className = 'breach-dot';
+  breachText.textContent = 'Verifica violazioni dati: in attesa di una password';
+}
+
+function scheduleBreachCheck(password){
+  clearTimeout(pwnedTimer);
+  if (password.length < 4){
+    breachDot.className = 'breach-dot';
+    breachText.textContent = 'Verifica violazioni dati: scrivi almeno 4 caratteri';
+    return;
+  }
+  breachDot.className = 'breach-dot checking';
+  breachText.textContent = 'Verifica violazioni dati: controllo in corso...';
+  const myId = ++pwnedRequestId;
+  pwnedTimer = setTimeout(async () => {
+    try {
+      const count = await checkPwned(password);
+      if (myId !== pwnedRequestId) return;
+      if (count > 0){
+        breachDot.className = 'breach-dot bad';
+        breachText.textContent = `Trovata in ${count.toLocaleString('it-IT')} violazioni di dati note. Non usarla.`;
+      } else {
+        breachDot.className = 'breach-dot ok';
+        breachText.textContent = 'Non risulta in nessuna violazione di dati nota.';
+      }
+    } catch(e){
+      if (myId !== pwnedRequestId) return;
+      breachDot.className = 'breach-dot';
+      breachText.textContent = 'Controllo non riuscito (connessione assente o bloccata).';
+    }
+  }, 700);
+}
+
+function escapeHtml(str){
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+pwInput.addEventListener('input', render);
+
+toggleVis.addEventListener('click', () => {
+  const isPw = pwInput.type === 'password';
+  pwInput.type = isPw ? 'text' : 'password';
+  toggleVis.setAttribute('aria-label', isPw ? 'Nascondi password' : 'Mostra password');
+  toggleVis.textContent = isPw ? '🙈' : '👁';
+});
+
+const genBtn = document.getElementById('genBtn');
+const copyBtn = document.getElementById('copyBtn');
+const genOutput = document.getElementById('genOutput');
+const lenSlider = document.getElementById('lenSlider');
+const lenValue = document.getElementById('lenValue');
+const copyStatus = document.getElementById('copyStatus');
+
+lenSlider.addEventListener('input', () => {
+  lenValue.textContent = lenSlider.value;
+});
+
+genBtn.addEventListener('click', () => {
+  const pw = generateSecurePassword(parseInt(lenSlider.value, 10));
+  genOutput.textContent = pw;
+  genOutput.style.color = 'var(--brass)';
+});
+
+copyBtn.addEventListener('click', async () => {
+  const text = genOutput.textContent;
+  if (!text || text.startsWith('—')) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    copyStatus.textContent = 'Password copiata negli appunti';
+    const original = copyBtn.textContent;
+    copyBtn.textContent = 'Copiato ✓';
+    setTimeout(() => { copyBtn.textContent = original; }, 1500);
+  } catch(e){
+    copyStatus.textContent = 'Copia non riuscita, seleziona il testo manualmente';
+  }
+});
+
+/* --- Sequenza di apertura della cassaforte --- */
+window.addEventListener('load', () => {
+  const door = document.getElementById('vaultDoor');
+  setTimeout(() => {
+    door.classList.add('is-unlocking');
+    setTimeout(() => {
+      door.classList.add('is-open');
+    }, 950);
+  }, 450);
+});
+</script>
+</body>
+</html>
